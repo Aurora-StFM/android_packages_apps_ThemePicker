@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.provider.Settings
 import android.util.Log
+import com.android.systemui.monet.ColorScheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -198,14 +199,21 @@ class SomethingThemeStyleViewModel(
             null
         }
 
+    /**
+     * Up to three colours from the home wallpaper: the seed colours Android's Dynamic colours use
+     * (ColorScheme.getSeedColors), which give several even when the wallpaper reports only a
+     * primary colour, else the reported colours.
+     */
     private fun readWallpaperColours(): List<Int> =
         try {
             val colours =
                 WallpaperManager.getInstance(context)
                     .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
-            listOfNotNull(colours?.primaryColor, colours?.secondaryColor, colours?.tertiaryColor)
-                .map { it.toArgb() }
-                .distinct()
+            val seeds = colours?.let { ColorScheme.getSeedColors(it) }.orEmpty()
+            val reported =
+                listOfNotNull(colours?.primaryColor, colours?.secondaryColor, colours?.tertiaryColor)
+                    .map { it.toArgb() }
+            (seeds + reported).distinct().take(3)
         } catch (e: Exception) {
             emptyList()
         }

@@ -143,7 +143,7 @@ object SomethingThemeStyleSheetBinder {
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(context, 56)
+            minimumHeight = dp(context, 48)
             setPadding(dp(context, 20), dp(context, 4), dp(context, 16), dp(context, 4))
             addView(
                 TextView(context).apply {
@@ -193,15 +193,15 @@ object SomethingThemeStyleSheetBinder {
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(context, 64)
-            setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 8))
+            minimumHeight = dp(context, 52)
+            setPadding(dp(context, 12), dp(context, 4), dp(context, 12), dp(context, 4))
             viewModel.palettes().forEachIndexed { i, palette ->
                 addView(
                     PaletteView(context, palette.seed, palette.seed == state.palette).apply {
                         contentDescription = context.getString(R.string.somethingos_theme_style_palette, i + 1)
                         setOnClickListener { viewModel.pickPalette(palette) }
                     },
-                    LinearLayout.LayoutParams(0, dp(context, 44), 1f),
+                    LinearLayout.LayoutParams(0, dp(context, 40), 1f),
                 )
             }
         }
