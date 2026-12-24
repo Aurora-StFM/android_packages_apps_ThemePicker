@@ -32,6 +32,8 @@ constructor(private val defaultCustomizationOptionUtil: DefaultCustomizationOpti
     CustomizationOptionUtil {
 
     enum class ThemePickerLockCustomizationOption : CustomizationOption {
+        // SomethingOS: the round buttons (Widgets, Shortcuts, More)
+        SOMETHINGOS_LOCK_BUTTONS,
         CLOCK,
         SHORTCUTS,
         LOCK_SCREEN_NOTIFICATIONS,
@@ -39,7 +41,8 @@ constructor(private val defaultCustomizationOptionUtil: DefaultCustomizationOpti
     }
 
     enum class ThemePickerHomeCustomizationOption : CustomizationOption {
-        // SomethingOS: Theme & Style (style, dark theme, icon pack)
+        // SomethingOS: the round buttons (Theme & Style, Layout, Icons) and the Theme & Style page
+        SOMETHINGOS_HOME_BUTTONS,
         SOMETHINGOS_THEME_STYLE,
         SCREEN_SAVER,
         PACK_THEME,

@@ -50,6 +50,8 @@ import dagger.hilt.android.qualifiers.ActivityContext
 import dagger.hilt.android.scopes.ActivityScoped
 import javax.inject.Inject
 import com.android.wallpaper.customization.ui.util.ThemePickerCustomizationOptionUtil.ThemePickerHomeCustomizationOption.SOMETHINGOS_THEME_STYLE
+import com.android.wallpaper.customization.ui.util.ThemePickerCustomizationOptionUtil.ThemePickerHomeCustomizationOption.SOMETHINGOS_HOME_BUTTONS
+import com.android.wallpaper.customization.ui.util.ThemePickerCustomizationOptionUtil.ThemePickerLockCustomizationOption.SOMETHINGOS_LOCK_BUTTONS
 
 @ActivityScoped
 class ThemePickerCustomizationOptionViewUtil
@@ -84,9 +86,18 @@ constructor(
                 optionContainer = optionContainer,
                 layoutInflater = layoutInflater,
             )
-        return when (screen) {
+        val entries = when (screen) {
             LOCK_SCREEN ->
                 buildList {
+                    // SomethingOS: round buttons first, then the wallpapers (as on NothingOS)
+                    add(
+                        SOMETHINGOS_LOCK_BUTTONS to
+                            layoutInflater.inflate(
+                                R.layout.somethingos_customization_option_entry_buttons,
+                                optionContainer,
+                                false,
+                            )
+                    )
                     addAll(defaultOptionEntries)
                     if (BaseFlags.get(context).isPackThemeEnabled() && showPackEntry) {
                         add(
@@ -135,16 +146,16 @@ constructor(
                 }
             HOME_SCREEN ->
                 buildList {
-                    addAll(defaultOptionEntries)
-                    // SomethingOS: Theme & Style first, above Android's colour options
+                    // SomethingOS: round buttons first, then the wallpapers (as on NothingOS)
                     add(
-                        SOMETHINGOS_THEME_STYLE to
+                        SOMETHINGOS_HOME_BUTTONS to
                             layoutInflater.inflate(
-                                R.layout.somethingos_customization_option_entry_theme_style,
+                                R.layout.somethingos_customization_option_entry_buttons,
                                 optionContainer,
                                 false,
                             )
                     )
+                    addAll(defaultOptionEntries)
                     if (BaseFlags.get(context).shouldShowDesktopUi(optionContainer.context)) {
                         add(
                             SCREEN_SAVER to
@@ -207,7 +218,19 @@ constructor(
                     }
                 }
         }
+        // SomethingOS: Android's rows are kept (the binders look them up) but hidden; the round
+        // buttons open their pages instead
+        entries.forEach { (option, view) ->
+            if (somethingHidesEntry(option)) view.visibility = View.GONE
+        }
+        return entries
     }
+
+    private fun somethingHidesEntry(option: CustomizationOptionUtil.CustomizationOption) =
+        (option is ThemePickerCustomizationOptionUtil.ThemePickerLockCustomizationOption &&
+            option != SOMETHINGOS_LOCK_BUTTONS) ||
+            (option is ThemePickerCustomizationOptionUtil.ThemePickerHomeCustomizationOption &&
+                option != SOMETHINGOS_HOME_BUTTONS)
 
     override fun initFloatingSheet(
         customizationOptionsData: CustomizationOptionsData,

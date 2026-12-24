@@ -290,7 +290,6 @@ constructor(
                     CLOCK -> clockPickerViewModel.onApply
                     SHORTCUTS -> keyguardQuickAffordancePickerViewModel2.onApply
                     GRID -> gridPickerViewModel.onApply
-                    SOMETHINGOS_THEME_STYLE -> somethingThemeStyleViewModel.onApply
                     APP_ICONS ->
                         if (BaseFlags.get(appContext).isExtendibleThemeManager()) {
                             appIconPickerViewModel.iconStyleAndShapeOnApply
@@ -347,7 +346,9 @@ constructor(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), APPLY_BUTTON_DISABLED)
 
-    val isApplyButtonVisible: Flow<Boolean> = selectedOption.map { it != null }
+    // SomethingOS: Theme & Style applies each choice at once, as on NothingOS
+    val isApplyButtonVisible: Flow<Boolean> =
+        selectedOption.map { it != null && it != SOMETHINGOS_THEME_STYLE }
 
     fun isAccessibilityEnabled(context: Context): Boolean {
         return AccessibilityUtil.isAccessibilityEnabled(

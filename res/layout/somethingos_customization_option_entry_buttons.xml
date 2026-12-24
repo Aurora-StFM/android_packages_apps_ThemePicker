@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 The SomethingOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!--
+     SomethingOS: the row of round buttons under the preview, as on NothingOS (lock screen:
+     Widgets, Shortcuts, More; home screen: Theme & Style, Layout, Icons). Filled in by
+     SomethingCustomisationButtonsBinder.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/somethingos_buttons"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingVertical="16dp"
+    android:gravity="center_horizontal"
+    android:orientation="horizontal" />

@@ -269,19 +269,63 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
         val optionColorsIcon: ColorOptionIconView? =
             optionColors?.requireViewById(R.id.option_entry_icon)
 
-        // SomethingOS: Theme & Style; its entry also shows the Colours entry only for Dynamic
-        val optionSomethingThemeStyle: View? =
-            homeScreenCustomizationOptionEntries
-                .firstOrNull { it.first == ThemePickerHomeCustomizationOption.SOMETHINGOS_THEME_STYLE }
-                ?.second
-        optionSomethingThemeStyle?.let {
-            SomethingThemeStyleSheetBinder.bindEntry(
-                it,
-                optionColors,
-                optionsViewModel.somethingThemeStyleViewModel,
-                lifecycleOwner,
-            )
-        }
+        // SomethingOS: the round buttons under the preview, as on NothingOS
+        lockScreenCustomizationOptionEntries
+            .firstOrNull { it.first == ThemePickerLockCustomizationOption.SOMETHINGOS_LOCK_BUTTONS }
+            ?.second
+            ?.let { entry ->
+                SomethingCustomisationButtonsBinder.bind(
+                    entry,
+                    listOf(
+                        SomethingCustomisationButtonsBinder.Button(
+                            R.drawable.somethingos_ic_widgets,
+                            R.string.somethingos_button_widgets,
+                            action = {
+                                SomethingCustomisationButtonsBinder.openLockscreenEditor(view.context)
+                            },
+                        ),
+                        SomethingCustomisationButtonsBinder.Button(
+                            R.drawable.somethingos_ic_shortcuts,
+                            R.string.somethingos_button_shortcuts,
+                            clicks = optionsViewModel.onCustomizeShortcutClicked,
+                        ),
+                        SomethingCustomisationButtonsBinder.Button(
+                            R.drawable.somethingos_ic_more,
+                            R.string.somethingos_button_more,
+                            action = navigateToMoreLockScreenSettingsActivity,
+                        ),
+                    ),
+                    lifecycleOwner,
+                )
+            }
+        homeScreenCustomizationOptionEntries
+            .firstOrNull { it.first == ThemePickerHomeCustomizationOption.SOMETHINGOS_HOME_BUTTONS }
+            ?.second
+            ?.let { entry ->
+                SomethingCustomisationButtonsBinder.bind(
+                    entry,
+                    listOfNotNull(
+                        SomethingCustomisationButtonsBinder.Button(
+                            R.drawable.somethingos_ic_theme,
+                            R.string.somethingos_theme_style_title,
+                            clicks = optionsViewModel.onCustomizeSomethingThemeStyleClicked,
+                        ),
+                        SomethingCustomisationButtonsBinder.Button(
+                                R.drawable.somethingos_ic_layout,
+                                R.string.somethingos_button_layout,
+                                clicks = optionsViewModel.onCustomizeShapeGridClicked,
+                            )
+                            .takeIf { customizationOptionsData.isGridCustomizationAvailable },
+                        SomethingCustomisationButtonsBinder.Button(
+                                R.drawable.somethingos_ic_icons,
+                                R.string.somethingos_button_icons,
+                                clicks = optionsViewModel.onCustomizeIconsClicked,
+                            )
+                            .takeIf { customizationOptionsData.isIconCustomizationAvailable },
+                    ),
+                    lifecycleOwner,
+                )
+            }
 
         val optionAppIcons: View? =
             if (customizationOptionsData.isIconCustomizationAvailable) {
@@ -376,12 +420,6 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
                             }
                             optionShortcutIcon2?.isVisible = summary.icon2 != null
                         }
-                    }
-                }
-
-                launch {
-                    optionsViewModel.onCustomizeSomethingThemeStyleClicked.collect {
-                        optionSomethingThemeStyle?.setOnClickListener { _ -> it?.invoke() }
                     }
                 }
 

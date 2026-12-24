@@ -4,19 +4,26 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <!-- SomethingOS: the Theme & Style entry and sheet on the home screen tab -->
+    <!-- SomethingOS: round buttons under the preview -->
+    <string name="somethingos_button_widgets">Widgets</string>
+    <string name="somethingos_button_shortcuts">Shortcuts</string>
+    <string name="somethingos_button_more">More</string>
+    <string name="somethingos_button_layout">Layout</string>
+    <string name="somethingos_button_icons">Icons</string>
+
+    <!-- SomethingOS: the Theme & Style page -->
     <string name="somethingos_theme_style_title">Theme &amp; Style</string>
-    <string name="somethingos_theme_style_style">Style</string>
     <string name="somethingos_theme_style_classic">Classic</string>
     <string name="somethingos_theme_style_translucent">Translucent</string>
     <string name="somethingos_theme_style_dynamic">Dynamic</string>
-    <string name="somethingos_theme_style_classic_summary">Solid black surfaces and fixed accent colours.</string>
-    <string name="somethingos_theme_style_translucent_summary">Frosted surfaces tinted by your wallpaper.</string>
-    <string name="somethingos_theme_style_dynamic_summary">Colours from your wallpaper or a preset palette, picked in the colour options below.</string>
     <string name="somethingos_theme_style_dark">Dark theme</string>
-    <string name="somethingos_theme_style_icon_pack">Icon pack</string>
+    <!-- Translucent: one of the wallpaper's colours for the translucent surfaces -->
+    <string name="somethingos_theme_style_colour">Colour</string>
+    <string name="somethingos_theme_style_icon_pack">Icon Pack</string>
     <!-- No icon pack: each app's own icon -->
-    <string name="somethingos_theme_style_icon_pack_none">System icons</string>
-    <!-- The entry's second line: style, icon pack -->
-    <string name="somethingos_theme_style_description"><xliff:g id="style" example="Classic">%1$s</xliff:g> · <xliff:g id="icon_pack" example="System icons">%2$s</xliff:g></string>
+    <string name="somethingos_theme_style_icon_pack_none">Default</string>
+    <string name="somethingos_theme_style_icon_pack_get">Get icon pack on Play Store…</string>
+    <string name="somethingos_theme_style_home_only">Apply icons to Home screen only</string>
+    <!-- Content description of a palette circle -->
+    <string name="somethingos_theme_style_palette">Colour palette <xliff:g id="number" example="1">%1$d</xliff:g></string>
 </resources>

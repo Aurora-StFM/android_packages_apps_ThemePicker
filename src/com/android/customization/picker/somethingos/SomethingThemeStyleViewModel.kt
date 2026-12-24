@@ -6,133 +6,165 @@
 package com.android.customization.picker.somethingos
 
 import android.app.UiModeManager
+import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.provider.Settings
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /**
- * The Theme & Style sheet's state (docs/design/theme-and-style.md in the vendor repo): the style,
- * dark theme and icon pack, as saved and as picked in the sheet. Nothing changes until Apply, like
- * the picker's other sheets.
+ * The Theme & Style page's state (docs/design/theme-and-style.md in the vendor repo). As on
+ * NothingOS, every choice applies at once; the picker's Apply button is hidden for this page.
  *
- * - Style: the secure setting `somethingos_theme_style` (`classic`, the default, `translucent` or
- *   `dynamic`), read by SystemUI's SomethingPalette: Classic and Translucent keep the system in
- *   NothingOS's greys, Dynamic uses Android's wallpaper colours (the Colours entry).
- * - Dark theme: UiModeManager, as the Colours sheet does it.
- * - Icon pack: the secure setting `somethingos_icon_pack` (a package name, empty for none), read by
- *   the launcher (SomethingIconPack in the Launcher3 fork).
+ * - Style: secure setting `somethingos_theme_style` (`classic`, the default, `translucent`,
+ *   `dynamic`), read by SystemUI's SomethingPalette.
+ * - Dark theme: UiModeManager, as the picker's Colours sheet does it.
+ * - Colour (Translucent): one of the wallpaper's colours, `somethingos_translucent_colour` (an ARGB
+ *   int), for the translucent surfaces.
+ * - Palette (Dynamic): Android's wallpaper or preset colours, written to
+ *   `theme_customization_overlay_packages` the way the picker's ColorCustomizationManager does,
+ *   keeping the setting's other entries (the font).
+ * - Icon pack: `somethingos_icon_pack` (a package name, empty for none) and "Apply icons to Home
+ *   screen only", `somethingos_icon_pack_home_only` (default on); read by the launcher.
  */
 class SomethingThemeStyleViewModel(
     private val context: Context,
     private val scope: CoroutineScope,
 ) {
     enum class Style(val key: String) {
-        CLASSIC("classic"),
         TRANSLUCENT("translucent"),
+        CLASSIC("classic"),
         DYNAMIC("dynamic"),
     }
 
     data class IconPack(val packageName: String, val label: CharSequence)
 
+    /** A Dynamic palette: a seed colour, from the wallpaper (with its index) or a preset. */
+    data class Palette(val seed: Int, val fromWallpaper: Boolean, val index: Int)
+
     private val resolver = context.contentResolver
     private val uiModeManager = context.getSystemService(UiModeManager::class.java)
 
-    private val savedStyle = MutableStateFlow(readStyle())
-    private val savedDark = MutableStateFlow(readDark())
-    private val savedPack = MutableStateFlow(readPack())
-
-    private val pickedStyle = MutableStateFlow<Style?>(null)
-    private val pickedDark = MutableStateFlow<Boolean?>(null)
-    private val pickedPack = MutableStateFlow<String?>(null)
-
-    /** What's saved now: for the entry's description and whether the Colours entry shows. */
-    val appliedStyle: StateFlow<Style> = savedStyle.asStateFlow()
-    val appliedPack: StateFlow<String> = savedPack.asStateFlow()
-
-    /** What the sheet shows: the picked value, or the saved one. */
-    val style: StateFlow<Style> =
-        combine(savedStyle, pickedStyle) { saved, picked -> picked ?: saved }
-            .stateIn(scope, SharingStarted.Eagerly, savedStyle.value)
-    val dark: StateFlow<Boolean> =
-        combine(savedDark, pickedDark) { saved, picked -> picked ?: saved }
-            .stateIn(scope, SharingStarted.Eagerly, savedDark.value)
-    val pack: StateFlow<String> =
-        combine(savedPack, pickedPack) { saved, picked -> picked ?: saved }
-            .stateIn(scope, SharingStarted.Eagerly, savedPack.value)
-
+    private val _style = MutableStateFlow(readStyle())
+    private val _dark = MutableStateFlow(readDark())
+    private val _pack = MutableStateFlow(readPack())
+    private val _homeOnly = MutableStateFlow(readHomeOnly())
+    private val _translucentColour = MutableStateFlow(readTranslucentColour())
+    private val _wallpaperColours = MutableStateFlow<List<Int>>(emptyList())
+    private val _palette = MutableStateFlow(readPaletteSeed())
     private val _iconPacks = MutableStateFlow<List<IconPack>>(emptyList())
-    /** Installed icon packs, by label. */
+
+    val style: StateFlow<Style> = _style.asStateFlow()
+    val dark: StateFlow<Boolean> = _dark.asStateFlow()
+    val pack: StateFlow<String> = _pack.asStateFlow()
+    val homeOnly: StateFlow<Boolean> = _homeOnly.asStateFlow()
+    /** The chosen Translucent colour, or null for the first of the wallpaper's. */
+    val translucentColour: StateFlow<Int?> = _translucentColour.asStateFlow()
+    /** Up to three colours from the home wallpaper. */
+    val wallpaperColours: StateFlow<List<Int>> = _wallpaperColours.asStateFlow()
+    /** The seed of the Dynamic palette in use, or null if none was picked. */
+    val paletteSeed: StateFlow<Int?> = _palette.asStateFlow()
     val iconPacks: StateFlow<List<IconPack>> = _iconPacks.asStateFlow()
 
+    /** Dynamic palettes: the wallpaper's seeds first, then presets, seven in all. */
+    fun palettes(): List<Palette> {
+        val fromWallpaper = _wallpaperColours.value.mapIndexed { i, c -> Palette(c, true, i) }
+        val presets = PRESETS.mapIndexed { i, c -> Palette(c, false, i) }
+        return (fromWallpaper + presets).take(7)
+    }
+
+    /** Called when the page opens: read what's saved and look at the wallpaper and icon packs. */
+    fun reset() {
+        _style.value = readStyle()
+        _dark.value = readDark()
+        _pack.value = readPack()
+        _homeOnly.value = readHomeOnly()
+        _translucentColour.value = readTranslucentColour()
+        _palette.value = readPaletteSeed()
+        scope.launch {
+            _wallpaperColours.value = withContext(Dispatchers.IO) { readWallpaperColours() }
+            _iconPacks.value = withContext(Dispatchers.IO) { findIconPacks() }
+        }
+    }
+
     fun pickStyle(style: Style) {
-        pickedStyle.value = style
+        if (style == _style.value) return
+        _style.value = style
+        write { Settings.Secure.putString(resolver, STYLE_SETTING, style.key) }
     }
 
     fun pickDark(dark: Boolean) {
-        pickedDark.value = dark
+        if (dark == _dark.value) return
+        _dark.value = dark
+        uiModeManager?.setNightModeActivated(dark)
     }
 
     fun pickPack(packageName: String) {
-        pickedPack.value = packageName
+        if (packageName == _pack.value) return
+        _pack.value = packageName
+        write { Settings.Secure.putString(resolver, ICON_PACK_SETTING, packageName) }
     }
 
-    /** Called when the sheet opens: start from what's saved, and look for icon packs. */
-    fun reset() {
-        savedStyle.value = readStyle()
-        savedDark.value = readDark()
-        savedPack.value = readPack()
-        pickedStyle.value = null
-        pickedDark.value = null
-        pickedPack.value = null
-        scope.launch { _iconPacks.value = withContext(Dispatchers.IO) { findIconPacks() } }
+    fun pickHomeOnly(homeOnly: Boolean) {
+        if (homeOnly == _homeOnly.value) return
+        _homeOnly.value = homeOnly
+        write { Settings.Secure.putInt(resolver, HOME_ONLY_SETTING, if (homeOnly) 1 else 0) }
     }
 
-    /** The Apply button's action, or null when nothing differs from what's saved. */
-    val onApply: Flow<(suspend () -> Unit)?> =
-        combine(style, dark, pack, savedStyle, savedDark) { style, dark, pack, sStyle, sDark ->
-                Triple(style, dark, pack) to (sStyle to sDark)
-            }
-            .combine(savedPack) { (picked, saved), sPack ->
-                val (style, dark, pack) = picked
-                val (sStyle, sDark) = saved
-                if (style == sStyle && dark == sDark && pack == sPack) {
-                    null
-                } else {
-                    suspend { save(style, dark, pack) }
-                }
-            }
+    fun pickTranslucentColour(colour: Int) {
+        _translucentColour.value = colour
+        write { Settings.Secure.putInt(resolver, TRANSLUCENT_COLOUR_SETTING, colour) }
+    }
 
-    private suspend fun save(style: Style, dark: Boolean, pack: String) {
-        withContext(Dispatchers.IO) {
-            if (style != savedStyle.value) {
-                Settings.Secure.putString(resolver, STYLE_SETTING, style.key)
-            }
-            if (pack != savedPack.value) {
-                Settings.Secure.putString(resolver, ICON_PACK_SETTING, pack)
+    fun pickPalette(palette: Palette) {
+        _palette.value = palette.seed
+        write { writePalette(palette) }
+    }
+
+    private fun write(block: () -> Unit) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                block()
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't save", e)
             }
         }
-        if (dark != savedDark.value) {
-            uiModeManager?.setNightModeActivated(dark)
+    }
+
+    /** Like ColorCustomizationManager.applyOverlays: replace the colour entries, keep the rest. */
+    private fun writePalette(palette: Palette) {
+        val stored = Settings.Secure.getString(resolver, THEME_SETTING).orEmpty().ifEmpty { "{}" }
+        val json =
+            try {
+                JSONObject(stored)
+            } catch (e: Exception) {
+                JSONObject()
+            }
+        for (key in COLOR_KEYS) json.remove(key)
+        val colour = colourString(palette.seed)
+        json.put(KEY_SYSTEM_PALETTE, colour)
+        json.put(KEY_THEME_STYLE, "TONAL_SPOT")
+        json.put(KEY_COLOR_INDEX, palette.index.toString())
+        if (palette.fromWallpaper) {
+            json.put(KEY_COLOR_SOURCE, "home_wallpaper")
+            json.put(KEY_COLOR_BOTH, "1")
+        } else {
+            json.put(KEY_ACCENT_COLOR, colour)
+            json.put(KEY_COLOR_SOURCE, "preset")
+            json.remove(KEY_COLOR_BOTH)
         }
-        savedStyle.value = style
-        savedDark.value = dark
-        savedPack.value = pack
-        pickedStyle.value = null
-        pickedDark.value = null
-        pickedPack.value = null
+        json.put("_applied_timestamp", System.currentTimeMillis())
+        Settings.Secure.putString(resolver, THEME_SETTING, json.toString())
     }
 
     private fun readStyle(): Style {
@@ -147,6 +179,37 @@ class SomethingThemeStyleViewModel(
     private fun readPack(): String =
         Settings.Secure.getString(resolver, ICON_PACK_SETTING)?.trim().orEmpty()
 
+    private fun readHomeOnly(): Boolean = Settings.Secure.getInt(resolver, HOME_ONLY_SETTING, 1) == 1
+
+    private fun readTranslucentColour(): Int? =
+        try {
+            Settings.Secure.getInt(resolver, TRANSLUCENT_COLOUR_SETTING)
+        } catch (e: Settings.SettingNotFoundException) {
+            null
+        }
+
+    private fun readPaletteSeed(): Int? =
+        try {
+            val json = JSONObject(Settings.Secure.getString(resolver, THEME_SETTING).orEmpty())
+            json.optString(KEY_SYSTEM_PALETTE).takeIf { it.isNotEmpty() }?.let {
+                android.graphics.Color.parseColor(if (it.startsWith("#")) it else "#$it")
+            }
+        } catch (e: Exception) {
+            null
+        }
+
+    private fun readWallpaperColours(): List<Int> =
+        try {
+            val colours =
+                WallpaperManager.getInstance(context)
+                    .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+            listOfNotNull(colours?.primaryColor, colours?.secondaryColor, colours?.tertiaryColor)
+                .map { it.toArgb() }
+                .distinct()
+        } catch (e: Exception) {
+            emptyList()
+        }
+
     /** Apps with an activity for one of the usual icon pack actions (as the launcher reads). */
     private fun findIconPacks(): List<IconPack> {
         val pm = context.packageManager
@@ -160,15 +223,37 @@ class SomethingThemeStyleViewModel(
                 }
             for (info in found) {
                 val pkg = info.activityInfo.packageName
-                if (pkg !in packages) packages[pkg] = info.activityInfo.applicationInfo.loadLabel(pm)
+                if (pkg !in packages) {
+                    packages[pkg] = info.activityInfo.applicationInfo.loadLabel(pm)
+                }
             }
         }
-        return packages.map { (pkg, label) -> IconPack(pkg, label) }.sortedBy { it.label.toString().lowercase() }
+        return packages
+            .map { (pkg, label) -> IconPack(pkg, label) }
+            .sortedBy { it.label.toString().lowercase() }
     }
 
     companion object {
+        private const val TAG = "SomethingThemeStyle"
         const val STYLE_SETTING = "somethingos_theme_style"
         const val ICON_PACK_SETTING = "somethingos_icon_pack"
+        const val HOME_ONLY_SETTING = "somethingos_icon_pack_home_only"
+        const val TRANSLUCENT_COLOUR_SETTING = "somethingos_translucent_colour"
+        private const val THEME_SETTING = Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES
+
+        private const val KEY_SYSTEM_PALETTE = "android.theme.customization.system_palette"
+        private const val KEY_ACCENT_COLOR = "android.theme.customization.accent_color"
+        private const val KEY_COLOR_SOURCE = "android.theme.customization.color_source"
+        private const val KEY_THEME_STYLE = "android.theme.customization.theme_style"
+        private const val KEY_COLOR_INDEX = "android.theme.customization.color_index"
+        private const val KEY_COLOR_BOTH = "android.theme.customization.color_both"
+        private val COLOR_KEYS =
+            listOf(KEY_SYSTEM_PALETTE, KEY_ACCENT_COLOR, KEY_COLOR_SOURCE, KEY_THEME_STYLE)
+
+        /** Preset palette seeds after the wallpaper's: blue, green, purple, orange. */
+        private val PRESETS =
+            listOf(0xFF1B6EF3.toInt(), 0xFF2E8B57.toInt(), 0xFF7B61D8.toInt(), 0xFFE58A3C.toInt())
+
         /** The same list as the launcher's SomethingIconPack.ACTIONS. */
         val ICON_PACK_ACTIONS =
             listOf(
@@ -179,5 +264,7 @@ class SomethingThemeStyleViewModel(
                 "com.gau.go.launcherex.theme",
                 "com.dlto.atom.launcher.THEME",
             )
+
+        private fun colourString(argb: Int) = String.format("%06X", 0xFFFFFF and argb)
     }
 }

@@ -5,15 +5,24 @@
 
 package com.android.customization.picker.somethingos
 
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.res.ColorStateList
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -24,105 +33,288 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
- * Binds the Theme & Style sheet (somethingos_floating_sheet_theme_style.xml) and its entry to
- * [SomethingThemeStyleViewModel]. Plain views: three style buttons, a dark theme switch and a row
- * of icon pack chips.
+ * Binds the Theme & Style page (somethingos_floating_sheet_theme_style.xml) to
+ * [SomethingThemeStyleViewModel], laid out as on NothingOS: a Translucent / Classic / Dynamic
+ * switch, then one card with
+ * - Translucent: Dark theme, Colour (the wallpaper's colours), Icon Pack, Apply icons to Home
+ *   screen only;
+ * - Classic: Dark theme, Apply icons to Home screen only;
+ * - Dynamic: Dark theme, a row of palettes, Icon Pack, Apply icons to Home screen only.
  */
 object SomethingThemeStyleSheetBinder {
 
+    private data class State(
+        val style: Style,
+        val dark: Boolean,
+        val pack: String,
+        val homeOnly: Boolean,
+        val translucent: Int?,
+        val wallpaper: List<Int>,
+        val palette: Int?,
+        val packs: List<SomethingThemeStyleViewModel.IconPack>,
+    )
+
     fun bindSheet(view: View, viewModel: SomethingThemeStyleViewModel, lifecycleOwner: LifecycleOwner) {
         val context = view.context
-        val styleRow: LinearLayout = view.requireViewById(R.id.somethingos_style_options)
-        val description: TextView = view.requireViewById(R.id.somethingos_style_description)
-        val darkRow: View = view.requireViewById(R.id.somethingos_dark_theme)
-        val darkSwitch: Switch = view.requireViewById(R.id.somethingos_dark_theme_switch)
-        val packRow: LinearLayout = view.requireViewById(R.id.somethingos_icon_packs)
+        val switchRow: LinearLayout = view.requireViewById(R.id.somethingos_style_options)
+        val rows: LinearLayout = view.requireViewById(R.id.somethingos_theme_rows)
+        switchRow.background = rounded(context, surface(context), 24)
+        rows.background = rounded(context, surface(context), 20)
 
-        val styleButtons =
+        val segments =
             Style.entries.associateWith { style ->
-                chip(context, context.getString(label(style))).also { button ->
-                    button.setOnClickListener { viewModel.pickStyle(style) }
-                    styleRow.addView(
-                        button,
-                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                            marginEnd = if (style == Style.entries.last()) 0 else dp(context, 8)
-                        },
-                    )
+                TextView(context).apply {
+                    text = context.getString(label(style))
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    maxLines = 1
+                    isClickable = true
+                    setOnClickListener { viewModel.pickStyle(style) }
+                    switchRow.addView(this, LinearLayout.LayoutParams(0, MATCH, 1f))
                 }
             }
-        darkRow.setOnClickListener { viewModel.pickDark(!darkSwitch.isChecked) }
 
         lifecycleOwner.lifecycleScope.launch {
             lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    viewModel.style.collect { picked ->
-                        styleButtons.forEach { (style, button) -> select(button, style == picked) }
-                        description.setText(summary(picked))
+                combine(
+                        combine(viewModel.style, viewModel.dark, viewModel.pack, viewModel.homeOnly) {
+                            style,
+                            dark,
+                            pack,
+                            homeOnly ->
+                            listOf(style, dark, pack, homeOnly)
+                        },
+                        combine(
+                            viewModel.translucentColour,
+                            viewModel.wallpaperColours,
+                            viewModel.paletteSeed,
+                            viewModel.iconPacks,
+                        ) { translucent, wallpaper, palette, packs ->
+                            listOf(translucent, wallpaper, palette, packs)
+                        },
+                    ) { a, b ->
+                        @Suppress("UNCHECKED_CAST")
+                        State(
+                            a[0] as Style,
+                            a[1] as Boolean,
+                            a[2] as String,
+                            a[3] as Boolean,
+                            b[0] as Int?,
+                            b[1] as List<Int>,
+                            b[2] as Int?,
+                            b[3] as List<SomethingThemeStyleViewModel.IconPack>,
+                        )
                     }
-                }
-                launch { viewModel.dark.collect { darkSwitch.isChecked = it } }
-                launch {
-                    combine(viewModel.iconPacks, viewModel.pack) { packs, picked -> packs to picked }
-                        .collect { (packs, picked) ->
-                            packRow.removeAllViews()
-                            val none = context.getString(R.string.somethingos_theme_style_icon_pack_none)
-                            val choices =
-                                listOf(SomethingThemeStyleViewModel.IconPack("", none)) + packs
-                            for (pack in choices) {
-                                val chip = chip(context, pack.label)
-                                select(chip, pack.packageName == picked)
-                                chip.setOnClickListener { viewModel.pickPack(pack.packageName) }
-                                packRow.addView(
-                                    chip,
-                                    LinearLayout.LayoutParams(
-                                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                                        )
-                                        .apply { marginEnd = dp(context, 8) },
-                                )
-                            }
-                        }
-                }
+                    .collect { state ->
+                        segments.forEach { (style, segment) -> selectSegment(segment, style == state.style) }
+                        fillRows(rows, viewModel, state)
+                    }
             }
         }
     }
 
-    /** The entry's second line (style · icon pack) and the Colours entry, shown for Dynamic. */
-    fun bindEntry(
-        entry: View,
-        colorsEntry: View?,
-        viewModel: SomethingThemeStyleViewModel,
-        lifecycleOwner: LifecycleOwner,
-    ) {
-        val context = entry.context
-        val descriptionView: TextView = entry.requireViewById(R.id.option_entry_description)
-        lifecycleOwner.lifecycleScope.launch {
-            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(viewModel.appliedStyle, viewModel.appliedPack) { style, pack -> style to pack }
-                    .collect { (style, pack) ->
-                        val packLabel =
-                            if (pack.isEmpty()) {
-                                context.getString(R.string.somethingos_theme_style_icon_pack_none)
-                            } else {
-                                try {
-                                    val pm = context.packageManager
-                                    pm.getApplicationInfo(pack, 0).loadLabel(pm)
-                                } catch (e: Exception) {
-                                    context.getString(R.string.somethingos_theme_style_icon_pack_none)
-                                }
-                            }
-                        descriptionView.text =
-                            context.getString(
-                                R.string.somethingos_theme_style_description,
-                                context.getString(label(style)),
-                                packLabel,
-                            )
-                        // Classic and Translucent keep the system in fixed greys, so Android's
-                        // colour options would do nothing
-                        colorsEntry?.visibility = if (style == Style.DYNAMIC) View.VISIBLE else View.GONE
-                    }
+    private fun fillRows(rows: LinearLayout, viewModel: SomethingThemeStyleViewModel, state: State) {
+        val context = rows.context
+        rows.removeAllViews()
+        rows.addView(switchRow(context, context.getString(R.string.somethingos_theme_style_dark), state.dark) {
+            viewModel.pickDark(it)
+        })
+        when (state.style) {
+            Style.TRANSLUCENT -> {
+                rows.addView(colourRow(context, viewModel, state))
+                rows.addView(iconPackRow(context, viewModel, state))
+            }
+            Style.CLASSIC -> Unit
+            Style.DYNAMIC -> {
+                rows.addView(paletteRow(context, viewModel, state))
+                rows.addView(iconPackRow(context, viewModel, state))
             }
         }
+        rows.addView(
+            switchRow(context, context.getString(R.string.somethingos_theme_style_home_only), state.homeOnly) {
+                viewModel.pickHomeOnly(it)
+            }
+        )
+    }
+
+    // ---- Rows ----------------------------------------------------------------------------------
+
+    private fun row(context: Context, title: CharSequence): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(context, 56)
+            setPadding(dp(context, 20), dp(context, 4), dp(context, 16), dp(context, 4))
+            addView(
+                TextView(context).apply {
+                    text = title
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    setTextColor(attrColor(context, android.R.attr.textColorPrimary))
+                },
+                LinearLayout.LayoutParams(0, WRAP, 1f),
+            )
+        }
+
+    private fun switchRow(context: Context, title: CharSequence, checked: Boolean, onChange: (Boolean) -> Unit): View =
+        row(context, title).apply {
+            val switch = Switch(context).apply {
+                isChecked = checked
+                isClickable = false
+                isFocusable = false
+            }
+            addView(switch)
+            isClickable = true
+            setOnClickListener { onChange(!switch.isChecked) }
+        }
+
+    /** Translucent: the wallpaper's colours as dots in a small pill, one picked. */
+    private fun colourRow(context: Context, viewModel: SomethingThemeStyleViewModel, state: State): View =
+        row(context, context.getString(R.string.somethingos_theme_style_colour)).apply {
+            val dots = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4))
+                background = rounded(context, ColorUtils.blendARGB(surface(context), Color.BLACK, 0.4f), 18)
+            }
+            val picked = state.translucent ?: state.wallpaper.firstOrNull()
+            for (colour in state.wallpaper) {
+                dots.addView(
+                    DotView(context, colour, colour == picked).apply {
+                        setOnClickListener { viewModel.pickTranslucentColour(colour) }
+                    },
+                    LinearLayout.LayoutParams(dp(context, 32), dp(context, 28)),
+                )
+            }
+            addView(dots)
+        }
+
+    /** Dynamic: palette circles across the card, one picked. */
+    private fun paletteRow(context: Context, viewModel: SomethingThemeStyleViewModel, state: State): View =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(context, 64)
+            setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 8))
+            viewModel.palettes().forEachIndexed { i, palette ->
+                addView(
+                    PaletteView(context, palette.seed, palette.seed == state.palette).apply {
+                        contentDescription = context.getString(R.string.somethingos_theme_style_palette, i + 1)
+                        setOnClickListener { viewModel.pickPalette(palette) }
+                    },
+                    LinearLayout.LayoutParams(0, dp(context, 44), 1f),
+                )
+            }
+        }
+
+    /** Icon Pack ›: the current pack; tap for the list. */
+    private fun iconPackRow(context: Context, viewModel: SomethingThemeStyleViewModel, state: State): View =
+        row(context, context.getString(R.string.somethingos_theme_style_icon_pack)).apply {
+            val current =
+                state.packs.firstOrNull { it.packageName == state.pack }?.label
+                    ?: context.getString(R.string.somethingos_theme_style_icon_pack_none)
+            addView(
+                TextView(context).apply {
+                    text = "$current  ›"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    setTextColor(attrColor(context, android.R.attr.textColorSecondary))
+                }
+            )
+            isClickable = true
+            setOnClickListener { showIconPacks(context, viewModel, state) }
+        }
+
+    /** As NothingOS's Icon Pack page: Default and the installed packs, and a store link. */
+    private fun showIconPacks(context: Context, viewModel: SomethingThemeStyleViewModel, state: State) {
+        val choices =
+            listOf(
+                SomethingThemeStyleViewModel.IconPack(
+                    "",
+                    context.getString(R.string.somethingos_theme_style_icon_pack_none),
+                )
+            ) + state.packs
+        val checked = choices.indexOfFirst { it.packageName == state.pack }.coerceAtLeast(0)
+        AlertDialog.Builder(context)
+            .setTitle(R.string.somethingos_theme_style_icon_pack)
+            .setSingleChoiceItems(choices.map { it.label }.toTypedArray(), checked) { dialog, which ->
+                viewModel.pickPack(choices[which].packageName)
+                dialog.dismiss()
+            }
+            .setNeutralButton(R.string.somethingos_theme_style_icon_pack_get) { _, _ ->
+                try {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=icon%20pack"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (e: ActivityNotFoundException) {
+                    // No app store installed
+                }
+            }
+            .show()
+    }
+
+    // ---- Drawing ---------------------------------------------------------------------------------
+
+    /** A colour dot, with a light ring when picked. */
+    private class DotView(context: Context, private val colour: Int, private val picked: Boolean) :
+        View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        init {
+            isClickable = true
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val r = minOf(width, height) / 2f
+            val cx = width / 2f
+            val cy = height / 2f
+            if (picked) {
+                paint.color = Color.argb(60, 255, 255, 255)
+                canvas.drawCircle(cx, cy, r, paint)
+            }
+            paint.color = colour
+            canvas.drawCircle(cx, cy, r * 0.42f, paint)
+        }
+    }
+
+    /** A palette circle: the seed with a lighter quarter, ringed when picked. */
+    private class PaletteView(context: Context, private val seed: Int, private val picked: Boolean) :
+        View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        init {
+            isClickable = true
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val size = minOf(width, height).toFloat()
+            val r = size / 2f * if (picked) 0.72f else 0.82f
+            val cx = width / 2f
+            val cy = height / 2f
+            val oval = RectF(cx - r, cy - r, cx + r, cy + r)
+            paint.style = Paint.Style.FILL
+            paint.color = ColorUtils.blendARGB(seed, Color.BLACK, 0.25f)
+            canvas.drawArc(oval, 90f, 180f, true, paint)
+            paint.color = seed
+            canvas.drawArc(oval, 270f, 90f, true, paint)
+            paint.color = ColorUtils.blendARGB(seed, Color.WHITE, 0.55f)
+            canvas.drawArc(oval, 0f, 90f, true, paint)
+            if (picked) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = size * 0.06f
+                paint.color = attrColor(context, android.R.attr.textColorPrimary)
+                canvas.drawCircle(cx, cy, size / 2f * 0.92f, paint)
+            }
+        }
+    }
+
+    private fun selectSegment(segment: TextView, selected: Boolean) {
+        val context = segment.context
+        segment.background =
+            if (selected) rounded(context, ColorUtils.blendARGB(surface(context), Color.WHITE, 0.12f), 20)
+            else null
+        segment.setTextColor(
+            attrColor(context, if (selected) android.R.attr.textColorPrimary else android.R.attr.textColorSecondary)
+        )
     }
 
     private fun label(style: Style) =
@@ -132,46 +324,14 @@ object SomethingThemeStyleSheetBinder {
             Style.DYNAMIC -> R.string.somethingos_theme_style_dynamic
         }
 
-    private fun summary(style: Style) =
-        when (style) {
-            Style.CLASSIC -> R.string.somethingos_theme_style_classic_summary
-            Style.TRANSLUCENT -> R.string.somethingos_theme_style_translucent_summary
-            Style.DYNAMIC -> R.string.somethingos_theme_style_dynamic_summary
-        }
+    /** The card colour: the theme's floating background (dark grey in the dark theme). */
+    private fun surface(context: Context) = attrColor(context, android.R.attr.colorBackgroundFloating)
 
-    private fun chip(context: Context, text: CharSequence): TextView =
-        TextView(context).apply {
-            this.text = text
-            gravity = Gravity.CENTER
-            minHeight = dp(context, 40)
-            setPadding(dp(context, 16), dp(context, 8), dp(context, 16), dp(context, 8))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            maxLines = 1
-            isClickable = true
-            isFocusable = true
+    private fun rounded(context: Context, colour: Int, radiusDp: Int) =
+        GradientDrawable().apply {
+            cornerRadius = dp(context, radiusDp).toFloat()
+            setColor(colour)
         }
-
-    /** Filled with the accent colour when picked, outlined otherwise. */
-    private fun select(chip: TextView, selected: Boolean) {
-        val context = chip.context
-        val accent = attrColor(context, android.R.attr.colorAccent)
-        val outline = attrColor(context, android.R.attr.textColorSecondary)
-        chip.background =
-            GradientDrawable().apply {
-                cornerRadius = dp(context, 20).toFloat()
-                if (selected) {
-                    setColor(accent)
-                } else {
-                    setColor(0)
-                    setStroke(dp(context, 1), ColorStateList.valueOf(outline))
-                }
-            }
-        chip.setTextColor(
-            if (selected) attrColor(context, android.R.attr.textColorPrimaryInverse)
-            else attrColor(context, android.R.attr.textColorPrimary)
-        )
-        chip.isSelected = selected
-    }
 
     private fun attrColor(context: Context, attr: Int): Int {
         val a = context.obtainStyledAttributes(intArrayOf(attr))
@@ -181,10 +341,9 @@ object SomethingThemeStyleSheetBinder {
     }
 
     private fun dp(context: Context, value: Int) =
-        TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP,
-                value.toFloat(),
-                context.resources.displayMetrics,
-            )
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), context.resources.displayMetrics)
             .toInt()
+
+    private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+    private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 }

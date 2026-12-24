@@ -4,93 +4,28 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <!--
-     SomethingOS: the Theme & Style sheet: style (Classic, Translucent, Dynamic), dark theme and
-     icon pack. Filled in by SomethingThemeStyleSheetBinder; the text has fixed line counts so the
-     sheet's height stays the same, which keeps the preview above it from resizing.
+     SomethingOS: the Theme & Style page, as on NothingOS: under the preview, a Translucent /
+     Classic / Dynamic switch and a card of rows that depend on the style. Filled in by
+     SomethingThemeStyleSheetBinder.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingHorizontal="@dimen/floating_sheet_horizontal_padding"
+    android:paddingBottom="16dp"
     android:orientation="vertical">
 
     <LinearLayout
-        android:id="@+id/floating_sheet_content_container"
+        android:id="@+id/somethingos_style_options"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:padding="4dp"
+        android:orientation="horizontal" />
+
+    <LinearLayout
+        android:id="@+id/somethingos_theme_rows"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/floating_sheet_content_background"
-        android:paddingVertical="@dimen/floating_sheet_content_vertical_padding"
-        android:paddingHorizontal="20dp"
-        android:orientation="vertical">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/somethingos_theme_style_style"
-            android:textAppearance="?android:attr/textAppearanceSmall"
-            android:textColor="?android:attr/textColorSecondary" />
-
-        <LinearLayout
-            android:id="@+id/somethingos_style_options"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal" />
-
-        <TextView
-            android:id="@+id/somethingos_style_description"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:lines="2"
-            android:ellipsize="end"
-            android:textAppearance="?android:attr/textAppearanceSmall"
-            android:textColor="?android:attr/textColorSecondary" />
-
-        <LinearLayout
-            android:id="@+id/somethingos_dark_theme"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:minHeight="48dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/somethingos_theme_style_dark"
-                android:textAppearance="?android:attr/textAppearanceMedium"
-                android:textColor="?android:attr/textColorPrimary" />
-
-            <Switch
-                android:id="@+id/somethingos_dark_theme_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:clickable="false"
-                android:focusable="false" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/somethingos_theme_style_icon_pack"
-            android:textAppearance="?android:attr/textAppearanceSmall"
-            android:textColor="?android:attr/textColorSecondary" />
-
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:id="@+id/somethingos_icon_packs"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
-    </LinearLayout>
+        android:layout_marginTop="12dp"
+        android:orientation="vertical" />
 </LinearLayout>
