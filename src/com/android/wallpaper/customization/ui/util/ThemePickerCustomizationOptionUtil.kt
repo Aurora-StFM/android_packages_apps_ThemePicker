@@ -39,6 +39,8 @@ constructor(private val defaultCustomizationOptionUtil: DefaultCustomizationOpti
     }
 
     enum class ThemePickerHomeCustomizationOption : CustomizationOption {
+        // SomethingOS: Theme & Style (style, dark theme, icon pack)
+        SOMETHINGOS_THEME_STYLE,
         SCREEN_SAVER,
         PACK_THEME,
         COLORS,

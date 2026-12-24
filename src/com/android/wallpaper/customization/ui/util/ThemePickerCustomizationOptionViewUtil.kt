@@ -49,6 +49,7 @@ import com.android.wallpaper.picker.customization.ui.viewmodel.CustomizationOpti
 import dagger.hilt.android.qualifiers.ActivityContext
 import dagger.hilt.android.scopes.ActivityScoped
 import javax.inject.Inject
+import com.android.wallpaper.customization.ui.util.ThemePickerCustomizationOptionUtil.ThemePickerHomeCustomizationOption.SOMETHINGOS_THEME_STYLE
 
 @ActivityScoped
 class ThemePickerCustomizationOptionViewUtil
@@ -135,6 +136,15 @@ constructor(
             HOME_SCREEN ->
                 buildList {
                     addAll(defaultOptionEntries)
+                    // SomethingOS: Theme & Style first, above Android's colour options
+                    add(
+                        SOMETHINGOS_THEME_STYLE to
+                            layoutInflater.inflate(
+                                R.layout.somethingos_customization_option_entry_theme_style,
+                                optionContainer,
+                                false,
+                            )
+                    )
                     if (BaseFlags.get(context).shouldShowDesktopUi(optionContainer.context)) {
                         add(
                             SCREEN_SAVER to
@@ -219,6 +229,17 @@ constructor(
             BaseFlags.get(context).isKeyguardQuickAffordanceEnabled(bottomSheetContainer.context)
         return buildMap {
             putAll(map)
+            // SomethingOS: the Theme & Style sheet
+            put(
+                SOMETHINGOS_THEME_STYLE,
+                layoutInflater
+                    .inflate(
+                        R.layout.somethingos_floating_sheet_theme_style,
+                        bottomSheetContainer,
+                        false,
+                    )
+                    .also { bottomSheetContainer.addView(it) },
+            )
             put(
                 CLOCK,
                 inflateFloatingSheet(CLOCK, bottomSheetContainer, layoutInflater).also {

@@ -87,6 +87,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
+import com.android.customization.picker.somethingos.SomethingThemeStyleSheetBinder
 
 @Singleton
 class ThemePickerCustomizationOptionsBinder
@@ -268,6 +269,20 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
         val optionColorsIcon: ColorOptionIconView? =
             optionColors?.requireViewById(R.id.option_entry_icon)
 
+        // SomethingOS: Theme & Style; its entry also shows the Colours entry only for Dynamic
+        val optionSomethingThemeStyle: View? =
+            homeScreenCustomizationOptionEntries
+                .firstOrNull { it.first == ThemePickerHomeCustomizationOption.SOMETHINGOS_THEME_STYLE }
+                ?.second
+        optionSomethingThemeStyle?.let {
+            SomethingThemeStyleSheetBinder.bindEntry(
+                it,
+                optionColors,
+                optionsViewModel.somethingThemeStyleViewModel,
+                lifecycleOwner,
+            )
+        }
+
         val optionAppIcons: View? =
             if (customizationOptionsData.isIconCustomizationAvailable) {
                 homeScreenCustomizationOptionEntries
@@ -361,6 +376,12 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
                             }
                             optionShortcutIcon2?.isVisible = summary.icon2 != null
                         }
+                    }
+                }
+
+                launch {
+                    optionsViewModel.onCustomizeSomethingThemeStyleClicked.collect {
+                        optionSomethingThemeStyle?.setOnClickListener { _ -> it?.invoke() }
                     }
                 }
 
@@ -730,6 +751,16 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
                     )
                 }
         }
+
+        customizationOptionFloatingSheetViewMap
+            ?.get(ThemePickerHomeCustomizationOption.SOMETHINGOS_THEME_STYLE)
+            ?.let {
+                SomethingThemeStyleSheetBinder.bindSheet(
+                    it,
+                    optionsViewModel.somethingThemeStyleViewModel,
+                    lifecycleOwner,
+                )
+            }
 
         customizationOptionFloatingSheetViewMap
             ?.get(ThemePickerHomeCustomizationOption.APP_ICONS)

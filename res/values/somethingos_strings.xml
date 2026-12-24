@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 The SomethingOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- SomethingOS: the Theme & Style entry and sheet on the home screen tab -->
+    <string name="somethingos_theme_style_title">Theme &amp; Style</string>
+    <string name="somethingos_theme_style_style">Style</string>
+    <string name="somethingos_theme_style_classic">Classic</string>
+    <string name="somethingos_theme_style_translucent">Translucent</string>
+    <string name="somethingos_theme_style_dynamic">Dynamic</string>
+    <string name="somethingos_theme_style_classic_summary">Solid black surfaces and fixed accent colours.</string>
+    <string name="somethingos_theme_style_translucent_summary">Frosted surfaces tinted by your wallpaper.</string>
+    <string name="somethingos_theme_style_dynamic_summary">Colours from your wallpaper or a preset palette, picked in the colour options below.</string>
+    <string name="somethingos_theme_style_dark">Dark theme</string>
+    <string name="somethingos_theme_style_icon_pack">Icon pack</string>
+    <!-- No icon pack: each app's own icon -->
+    <string name="somethingos_theme_style_icon_pack_none">System icons</string>
+    <!-- The entry's second line: style, icon pack -->
+    <string name="somethingos_theme_style_description"><xliff:g id="style" example="Classic">%1$s</xliff:g> · <xliff:g id="icon_pack" example="System icons">%2$s</xliff:g></string>
+</resources>

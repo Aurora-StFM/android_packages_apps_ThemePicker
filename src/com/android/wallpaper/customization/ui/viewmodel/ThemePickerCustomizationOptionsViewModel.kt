@@ -65,6 +65,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.android.customization.picker.somethingos.SomethingThemeStyleViewModel
+import com.android.wallpaper.customization.ui.util.ThemePickerCustomizationOptionUtil.ThemePickerHomeCustomizationOption.SOMETHINGOS_THEME_STYLE
 
 class ThemePickerCustomizationOptionsViewModel
 @AssistedInject
@@ -102,6 +104,8 @@ constructor(
         )
     val colorPickerViewModel2 = colorPickerViewModelFactory.create(viewModelScope = viewModelScope)
     val gridPickerViewModel = gridPickerViewModelFactory.create(viewModelScope = viewModelScope)
+    // SomethingOS: the Theme & Style sheet
+    val somethingThemeStyleViewModel = SomethingThemeStyleViewModel(appContext, viewModelScope)
     val appIconPickerViewModel =
         appIconPickerViewModelFactory.create(viewModelScope = viewModelScope)
 
@@ -247,6 +251,19 @@ constructor(
             }
         }
 
+    // SomethingOS: opens the Theme & Style sheet, starting from what's saved
+    val onCustomizeSomethingThemeStyleClicked: Flow<(() -> Unit)?> =
+        selectedOption.map {
+            if (it == null) {
+                {
+                    somethingThemeStyleViewModel.reset()
+                    defaultCustomizationOptionsViewModel.selectOption(SOMETHINGOS_THEME_STYLE)
+                }
+            } else {
+                null
+            }
+        }
+
     val onCustomizeIconsClicked: Flow<(() -> Unit)?> =
         selectedOption.map {
             if (it == null) {
@@ -273,6 +290,7 @@ constructor(
                     CLOCK -> clockPickerViewModel.onApply
                     SHORTCUTS -> keyguardQuickAffordancePickerViewModel2.onApply
                     GRID -> gridPickerViewModel.onApply
+                    SOMETHINGOS_THEME_STYLE -> somethingThemeStyleViewModel.onApply
                     APP_ICONS ->
                         if (BaseFlags.get(appContext).isExtendibleThemeManager()) {
                             appIconPickerViewModel.iconStyleAndShapeOnApply

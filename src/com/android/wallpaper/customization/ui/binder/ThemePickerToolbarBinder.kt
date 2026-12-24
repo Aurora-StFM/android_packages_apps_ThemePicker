@@ -51,6 +51,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import com.android.wallpaper.customization.ui.util.ThemePickerCustomizationOptionUtil.ThemePickerHomeCustomizationOption.SOMETHINGOS_THEME_STYLE
 
 @Singleton
 class ThemePickerToolbarBinder
@@ -137,6 +138,9 @@ constructor(
                                 SHORTCUTS ->
                                     ThemePickerR.string.keyguard_quick_affordance_section_title
                                 APP_ICONS -> ThemePickerR.string.app_icons_title
+                                // SomethingOS
+                                SOMETHINGOS_THEME_STYLE ->
+                                    ThemePickerR.string.somethingos_theme_style_title
                                 else -> R.string.app_name
                             }
                         toolbar.title = toolbar.resources.getString(stringResId)
