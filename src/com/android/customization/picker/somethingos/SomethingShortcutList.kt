@@ -79,7 +79,7 @@ object SomethingShortcutList {
                             val radio = RadioView(context)
                             val row = row(context, item, radio)
                             rows.addView(row)
-                            launch { item.isSelected.collect { radio.selected = it } }
+                            launch { item.isSelected.collect { radio.picked = it } }
                             launch {
                                 item.onClicked.collect { onClick ->
                                     row.setOnClickListener(
@@ -138,7 +138,7 @@ object SomethingShortcutList {
     private class RadioView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val colour = attrColor(context, android.R.attr.textColorPrimary)
-        var selected = false
+        var picked = false
             set(value) {
                 field = value
                 invalidate()
@@ -151,7 +151,7 @@ object SomethingShortcutList {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = stroke
             canvas.drawCircle(width / 2f, height / 2f, r - stroke / 2, paint)
-            if (selected) {
+            if (picked) {
                 paint.style = Paint.Style.FILL
                 canvas.drawCircle(width / 2f, height / 2f, r * 0.45f, paint)
             }
