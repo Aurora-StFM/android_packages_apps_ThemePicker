@@ -41,9 +41,16 @@ object SomethingCustomisationButtonsBinder {
         val action: (() -> Unit)? = null,
     )
 
-    fun bind(entry: View, buttons: List<Button>, lifecycleOwner: LifecycleOwner) {
+    /**
+     * Fills [entry] with [buttons]. [page] is which preview the buttons belong to (0: lock screen,
+     * 1: home screen), shown by the two page dots under them, as on NothingOS.
+     */
+    fun bind(entry: View, buttons: List<Button>, lifecycleOwner: LifecycleOwner, page: Int) {
         val row: LinearLayout = entry.requireViewById(R.id.somethingos_buttons)
         row.removeAllViews()
+        // No card behind the buttons (the page gives every entry one): they sit on the page
+        entry.post { entry.background = null }
+        bindDots(entry.requireViewById(R.id.somethingos_page_dots), page)
         for (button in buttons) {
             val view = buttonView(row.context, button)
             row.addView(view, LinearLayout.LayoutParams(dp(row.context, 96), LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -59,6 +66,31 @@ object SomethingCustomisationButtonsBinder {
             }
         }
     }
+
+    private fun bindDots(dots: LinearLayout, page: Int) {
+        dots.removeAllViews()
+        val context = dots.context
+        val colour = attrColor(context, android.R.attr.textColorPrimary)
+        for (i in 0 until PAGES) {
+            dots.addView(
+                View(context).apply {
+                    background =
+                        GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(colour)
+                        }
+                    alpha = if (i == page) 1f else 0.3f
+                },
+                LinearLayout.LayoutParams(dp(context, 6), dp(context, 6)).apply {
+                    marginStart = dp(context, 3)
+                    marginEnd = dp(context, 3)
+                },
+            )
+        }
+    }
+
+    /** The lock screen and home screen previews. */
+    private const val PAGES = 2
 
     private fun buttonView(context: Context, button: Button): View =
         LinearLayout(context).apply {

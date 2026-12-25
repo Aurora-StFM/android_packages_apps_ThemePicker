@@ -5,16 +5,12 @@
 
 package com.android.customization.picker.somethingos
 
-import android.app.AlertDialog
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -223,33 +219,9 @@ object SomethingThemeStyleSheetBinder {
             setOnClickListener { showIconPacks(context, viewModel, state) }
         }
 
-    /** As NothingOS's Icon Pack page: Default and the installed packs, and a store link. */
+    /** NothingOS's Icon Pack page ([SomethingIconPackPage]). */
     private fun showIconPacks(context: Context, viewModel: SomethingThemeStyleViewModel, state: State) {
-        val choices =
-            listOf(
-                SomethingThemeStyleViewModel.IconPack(
-                    "",
-                    context.getString(R.string.somethingos_theme_style_icon_pack_none),
-                )
-            ) + state.packs
-        val checked = choices.indexOfFirst { it.packageName == state.pack }.coerceAtLeast(0)
-        AlertDialog.Builder(context)
-            .setTitle(R.string.somethingos_theme_style_icon_pack)
-            .setSingleChoiceItems(choices.map { it.label }.toTypedArray(), checked) { dialog, which ->
-                viewModel.pickPack(choices[which].packageName)
-                dialog.dismiss()
-            }
-            .setNeutralButton(R.string.somethingos_theme_style_icon_pack_get) { _, _ ->
-                try {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=icon%20pack"))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                } catch (e: ActivityNotFoundException) {
-                    // No app store installed
-                }
-            }
-            .show()
+        SomethingIconPackPage.show(context, state.packs, state.pack) { viewModel.pickPack(it) }
     }
 
     // ---- Drawing ---------------------------------------------------------------------------------

@@ -29,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.android.customization.picker.somethingos.SomethingPickerTitle
 import com.android.themepicker.R as ThemePickerR
 import com.android.wallpaper.R
 import com.android.wallpaper.config.BaseFlags
@@ -114,6 +115,10 @@ constructor(
             lifecycleOwner = lifecycleOwner,
         )
 
+        // SomethingOS: a centred title naming the preview shown, as on NothingOS (made once per
+        // bind, not each time the page starts)
+        val somethingTitle = SomethingPickerTitle(toolbar)
+
         lifecycleOwner.lifecycleScope.launch {
             lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
@@ -143,7 +148,10 @@ constructor(
                                     ThemePickerR.string.somethingos_theme_style_title
                                 else -> R.string.app_name
                             }
-                        toolbar.title = toolbar.resources.getString(stringResId)
+                        // SomethingOS: the main page (no page open) shows the preview's name
+                        somethingTitle.setPageTitle(
+                            if (it == null) null else toolbar.resources.getString(stringResId)
+                        )
                     }
                 }
 

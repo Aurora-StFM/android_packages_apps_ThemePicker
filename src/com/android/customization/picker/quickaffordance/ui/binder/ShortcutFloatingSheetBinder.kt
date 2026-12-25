@@ -16,6 +16,7 @@
 
 package com.android.customization.picker.quickaffordance.ui.binder
 
+import com.android.customization.picker.somethingos.SomethingShortcutList
 import android.app.Dialog
 import android.content.Context
 import android.view.View
@@ -104,6 +105,13 @@ object ShortcutFloatingSheetBinder {
             view.requireViewById<RecyclerView>(R.id.quick_affordance_horizontal_list).also {
                 it.initQuickAffordanceList(view.context.applicationContext, quickAffordanceAdapter)
             }
+
+        // SomethingOS: the choices as a list with radio buttons, as on NothingOS
+        SomethingShortcutList.bind(
+            floatingSheetContainer,
+            { viewModel.quickAffordances },
+            lifecycleOwner,
+        )
 
         var dialog: Dialog? = null
 

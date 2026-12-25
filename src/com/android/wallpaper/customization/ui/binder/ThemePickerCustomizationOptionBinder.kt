@@ -297,6 +297,7 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
                         ),
                     ),
                     lifecycleOwner,
+                    page = 0,
                 )
             }
         homeScreenCustomizationOptionEntries
@@ -317,14 +318,10 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
                                 clicks = optionsViewModel.onCustomizeShapeGridClicked,
                             )
                             .takeIf { customizationOptionsData.isGridCustomizationAvailable },
-                        SomethingCustomisationButtonsBinder.Button(
-                                R.drawable.somethingos_ic_icons,
-                                R.string.somethingos_button_icons,
-                                clicks = optionsViewModel.onCustomizeIconsClicked,
-                            )
-                            .takeIf { customizationOptionsData.isIconCustomizationAvailable },
+                        // No Icons button: icon packs are in Theme & Style, as on NothingOS
                     ),
                     lifecycleOwner,
+                    page = 1,
                 )
             }
 

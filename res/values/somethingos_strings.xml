@@ -9,7 +9,6 @@
     <string name="somethingos_button_shortcuts">Shortcuts</string>
     <string name="somethingos_button_more">More</string>
     <string name="somethingos_button_layout">Layout</string>
-    <string name="somethingos_button_icons">Icons</string>
 
     <!-- SomethingOS: the Theme & Style page -->
     <string name="somethingos_theme_style_title">Theme &amp; Style</string>
@@ -22,7 +21,8 @@
     <string name="somethingos_theme_style_icon_pack">Icon Pack</string>
     <!-- No icon pack: each app's own icon -->
     <string name="somethingos_theme_style_icon_pack_none">Default</string>
-    <string name="somethingos_theme_style_icon_pack_get">Get icon pack on Play Store…</string>
+    <!-- Icon Pack page: opens the app store's icon packs -->
+    <string name="somethingos_theme_style_icon_pack_get">Get icon packs from the app store…</string>
     <string name="somethingos_theme_style_home_only">Apply icons to Home screen only</string>
     <!-- Content description of a palette circle -->
     <string name="somethingos_theme_style_palette">Colour palette <xliff:g id="number" example="1">%1$d</xliff:g></string>
