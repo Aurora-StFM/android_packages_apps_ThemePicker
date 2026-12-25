@@ -101,7 +101,18 @@ class SomethingThemeStyleViewModel(
     fun pickStyle(style: Style) {
         if (style == _style.value) return
         _style.value = style
-        write { Settings.Secure.putString(resolver, STYLE_SETTING, style.key) }
+        // Translucent's accent defaults to the wallpaper's first colour (shown picked); saved, so
+        // the launcher, SystemUI and the widgets don't each have to work it out
+        val firstColour = _wallpaperColours.value.firstOrNull()
+        val saveColour = style == Style.TRANSLUCENT && _translucentColour.value == null
+        if (saveColour && firstColour != null) _translucentColour.value = firstColour
+        write {
+            if (saveColour && firstColour != null) {
+                Settings.Secure.putInt(resolver, TRANSLUCENT_COLOUR_SETTING, firstColour)
+            }
+            Settings.Secure.putString(resolver, STYLE_SETTING, style.key)
+            notifyWidgets()
+        }
     }
 
     fun pickDark(dark: Boolean) {
@@ -124,7 +135,22 @@ class SomethingThemeStyleViewModel(
 
     fun pickTranslucentColour(colour: Int) {
         _translucentColour.value = colour
-        write { Settings.Secure.putInt(resolver, TRANSLUCENT_COLOUR_SETTING, colour) }
+        write {
+            Settings.Secure.putInt(resolver, TRANSLUCENT_COLOUR_SETTING, colour)
+            notifyWidgets()
+        }
+    }
+
+    /**
+     * SomethingWidgets colours its widgets for the style when it sends them, so it's told to send
+     * them again (WidgetStyleReceiver). The launcher and SystemUI watch the settings themselves.
+     */
+    private fun notifyWidgets() {
+        context.sendBroadcast(
+            Intent(ACTION_WIDGETS_STYLE_CHANGED)
+                .setPackage(WIDGETS_PACKAGE)
+                .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+        )
     }
 
     fun pickPalette(palette: Palette) {
@@ -247,6 +273,10 @@ class SomethingThemeStyleViewModel(
         const val ICON_PACK_SETTING = "somethingos_icon_pack"
         const val HOME_ONLY_SETTING = "somethingos_icon_pack_home_only"
         const val TRANSLUCENT_COLOUR_SETTING = "somethingos_translucent_colour"
+        private const val WIDGETS_PACKAGE = "org.somethingos.widgets"
+        /** Must match WidgetStyleReceiver in SomethingWidgets. */
+        private const val ACTION_WIDGETS_STYLE_CHANGED =
+            "org.somethingos.widgets.action.STYLE_CHANGED"
         private const val THEME_SETTING = Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES
 
         private const val KEY_SYSTEM_PALETTE = "android.theme.customization.system_palette"
