@@ -48,8 +48,10 @@ object SomethingCustomisationButtonsBinder {
     fun bind(entry: View, buttons: List<Button>, lifecycleOwner: LifecycleOwner, page: Int) {
         val row: LinearLayout = entry.requireViewById(R.id.somethingos_buttons)
         row.removeAllViews()
-        // No card behind the buttons (the page gives every entry one): they sit on the page
-        entry.post { entry.background = null }
+        // No card behind the buttons (the page gives every entry one): they sit on the page.
+        // The card is kept but made invisible, as the picker tints every entry's background
+        // (removing it crashes the picker); mutate() so other entries' cards stay visible.
+        entry.background?.mutate()?.alpha = 0
         bindDots(entry.requireViewById(R.id.somethingos_page_dots), page)
         for (button in buttons) {
             val view = buttonView(row.context, button)
